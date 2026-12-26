@@ -196,5 +196,9 @@ export default {
     MCPService: 'MCP 服务',
     ExportMcpConfig: '导出 MCP 配置',
     Copy: '复制',
-    Download: '下载'
+    Download: '下载',
+    McpConnected: '已连接',
+    McpDisconnected: '未连接',
+    McpConnecting: '连接中',
+    McpFailed: '连接失败'
 }

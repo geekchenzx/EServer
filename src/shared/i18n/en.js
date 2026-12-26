@@ -196,5 +196,9 @@ export default {
     MCPService: 'MCP Service',
     ExportMcpConfig: 'Export MCP Config',
     Copy: 'Copy',
-    Download: 'Download'
+    Download: 'Download',
+    McpConnected: 'Connected',
+    McpDisconnected: 'Disconnected',
+    McpConnecting: 'Connecting',
+    McpFailed: 'Failed'
 }

@@ -10,6 +10,7 @@ import I18n from '@/main/i18n/I18n'
 import Service from '@/main/Service'
 import Settings from '@/main/Settings'
 import AppAutoLaunch from '@/main/utils/AutoLaunch'
+import McpClient from '@/main/services/Mcp/McpClient'
 
 let mainWindow
 const serviceArg = process.argv.find((item) => ['--service=start', '--service=stop'].includes(item))
@@ -77,6 +78,7 @@ function onReady() {
             app.exit()
         } else {
             await syncAutoLaunch()
+            McpClient.autoStart()
             createMainWindow()
             Store.initRenderer()
         }
@@ -124,6 +126,7 @@ function onRunning() {
 function onBeforeQuit() {
     app.on('before-quit', () => {
         MainWindow.forceQuit = true
+        McpClient.stopAll()
         if (is.dev) mainWindow.webContents.closeDevTools()
     })
 }

@@ -1,11 +1,25 @@
 <template>
-  <a-card size="small" :title="t('MCPService')" class="settings-card">
+  <a-card size="small" class="settings-card">
+    <template #title>
+      <div class="mcp-title">
+        <span>{{ t('MCPService') }}</span>
+        <a-switch :checked="enabled" :loading="switching" @change="toggleEnabled" />
+      </div>
+    </template>
     <div class="mcp-list">
       <div v-for="item in mcpList" :key="item.Name" class="mcp-row">
         <div class="mcp-info">
           <span class="mcp-name">{{ item.Name }}</span>
           <span class="mcp-transport">{{ item.type || 'stdio' }}</span>
           <span class="mcp-address">{{ item.command || item.url }}</span>
+          <span class="mcp-status">
+            <a-tooltip v-if="statusOf(item.Name).status === 'error'" :title="statusOf(item.Name).message">
+              <a-tag color="red">{{ t('McpFailed') }}</a-tag>
+            </a-tooltip>
+            <a-tag v-else-if="statusOf(item.Name).status === 'connected'" color="green">{{ t('McpConnected') }}</a-tag>
+            <a-tag v-else-if="statusOf(item.Name).status === 'connecting'" color="orange">{{ t('McpConnecting') }}</a-tag>
+            <a-tag v-else color="default">{{ t('McpDisconnected') }}</a-tag>
+          </span>
         </div>
         <div class="mcp-actions">
           <a-button size="small" type="primary" style="margin-right: 5px" @click="showAddDialog(item)">
@@ -76,18 +90,25 @@
 </template>
 
 <script setup>
-import { computed, h, onMounted, reactive, ref } from 'vue'
+import { computed, h, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { message } from 'ant-design-vue'
 import { AppstoreAddOutlined } from '@ant-design/icons-vue'
 import { t } from '@/renderer/utils/i18n'
+import { useMainStore } from '@/renderer/store'
+import Ipc from '@/renderer/utils/Ipc'
 import McpService from '@/main/services/Mcp/McpService'
 
+const store = useMainStore()
 const formRef = ref()
 const visible = ref(false)
 const exportVisible = ref(false)
 const primaryName = ref('')
 const configJson = ref('{}')
 const mcpList = ref([])
+const enabled = ref(false)
+const switching = ref(false)
+const serverStatus = ref({})
+let statusTimer
 const formData = reactive({
   Name: '',
   McpTransport: 'stdio',
@@ -110,7 +131,52 @@ const refresh = async () => {
   mcpList.value = await McpService.getList()
 }
 
-onMounted(refresh)
+const applyStatus = (status) => {
+  enabled.value = !!status.enabled
+  serverStatus.value = status.servers || {}
+}
+
+const statusOf = (name) => {
+  if (!enabled.value) return { status: 'disabled', message: '' }
+  return serverStatus.value[name] || { status: 'connecting', message: '' }
+}
+
+const loadStatus = async () => {
+  try {
+    applyStatus(await Ipc.call('mcpGetStatus'))
+  } catch {
+    /* ignore */
+  }
+}
+
+const toggleEnabled = async (checked) => {
+  switching.value = true
+  try {
+    applyStatus(await Ipc.call('mcpSetEnabled', checked))
+    store.settings.EnableMcp = checked
+  } catch (e) {
+    message.error(e?.message ?? e)
+    enabled.value = !checked
+  } finally {
+    switching.value = false
+  }
+}
+
+const syncConnections = async () => {
+  if (!enabled.value) return
+  try {
+    applyStatus(await Ipc.call('mcpSync'))
+  } catch (e) {
+    message.error(e?.message ?? e)
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([refresh(), loadStatus()])
+  statusTimer = setInterval(loadStatus, 3000)
+})
+
+onUnmounted(() => clearInterval(statusTimer))
 
 const parseArgs = (text) => {
   if (!text?.trim()) return []
@@ -211,12 +277,14 @@ const save = async () => {
     return
   }
   await refresh()
+  await syncConnections()
   visible.value = false
 }
 
 const del = async (Name) => {
   await McpService.del(Name)
   await refresh()
+  await syncConnections()
 }
 
 const showExportDialog = async () => {
@@ -257,6 +325,16 @@ const downloadMcpConfig = () => {
 </script>
 
 <style scoped lang="less">
+.mcp-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.mcp-status {
+  margin-left: 10px;
+}
+
 .mcp-list {
   max-height: 260px;
   overflow: auto;

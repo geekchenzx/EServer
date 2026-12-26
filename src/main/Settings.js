@@ -63,7 +63,8 @@ export default class Settings {
             OneClickServerList: ['Nginx', 'PHP-FPM', 'MySQL-5.7'],
             AutoStartAndRestartServer: true,
             AfterOpenAppStartServer: false,
-            AutoLaunch: false
+            AutoLaunch: false,
+            EnableMcp: false
         }
     }
 

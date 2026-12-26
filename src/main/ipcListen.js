@@ -3,6 +3,7 @@ import { callStatic } from '@/main/common/call'
 import Installer from '@/main/services/childApp/Installer'
 import Downloader from 'electron-dl-downloader'
 import AppAutoLaunch from '@/main/utils/AutoLaunch'
+import McpClient from '@/main/services/Mcp/McpClient'
 
 ipcMain.handle('call', async (event, funName, ...args) => {
     return await functions[funName](event, ...args)
@@ -91,5 +92,8 @@ const functions = {
     },
     childAppUninstall: async (event, name) => {
         return await Installer.uninstall(name)
-    }
+    },
+    mcpGetStatus: async () => McpClient.getStatus(),
+    mcpSetEnabled: async (event, enabled) => await McpClient.setEnabled(enabled),
+    mcpSync: async () => await McpClient.sync()
 }
