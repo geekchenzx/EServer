@@ -16,6 +16,5 @@ export const PowerShell = 'powershell'
 export const ChildAppTypes = {
     PHP: 'PHP',
     Server: 'Server',
-    Tool: 'Tool',
-    MCP: 'MCP'
+    Tool: 'Tool'
 }

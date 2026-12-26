@@ -47,9 +47,10 @@ export default class CustomChildApp {
     }
 
     static async modify(name, newItem) {
-        const index = CustomChildApp.#list.findIndex(item => item.Name === name)
-        if (index >= 0) {
-            CustomChildApp.#list[index] = newItem
+        for (const item of CustomChildApp.#list) {
+            if (item.Name === name) {
+                Object.assign(item, newItem)
+            }
         }
         const configPath = CustomChildApp.getConfigPath()
         await FileUtil.WriteAll(configPath, JSON.stringify(CustomChildApp.#list, null, 4))

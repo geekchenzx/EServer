@@ -4,6 +4,7 @@
     <Server />
     <Timer />
     <EnvVar />
+    <Mcp />
     <Other />
     <UserPwd v-if='!isWindows' />
   </div>
@@ -15,6 +16,7 @@ import Server from '@/renderer/components/Settings/Server.vue'
 import Timer from '@/renderer/components/Settings/Timer.vue'
 import Other from '@/renderer/components/Settings/Other.vue'
 import EnvVar from '@/renderer/components/Settings/EnvVar.vue'
+import Mcp from '@/renderer/components/Settings/Mcp.vue'
 import UserPwd from '@/renderer/components/Settings/UserPwd.vue'
 import { isWindows } from '@/main/utils/utils'
 </script>

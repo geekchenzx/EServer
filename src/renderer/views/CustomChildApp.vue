@@ -7,7 +7,6 @@
         </a-radio-button>
         <a-radio-button :value="ChildAppTypes.PHP">PHP</a-radio-button>
         <a-radio-button :value="ChildAppTypes.Tool">{{ t('Tool') }}</a-radio-button>
-        <a-radio-button :value="ChildAppTypes.MCP">{{ t('MCPService') }}</a-radio-button>
       </a-radio-group>
     </div>
 
@@ -46,7 +45,6 @@
     <a-card size="small">
       <div style="display: flex; justify-content: space-between">
         <a-button type="primary" :icon="h(AppstoreAddOutlined)" @click="showAddDialog">{{ t('Add') }}</a-button>
-        <a-button @click="showExportDialog">{{ t('ExportMcpConfig') }}</a-button>
       </div>
     </a-card>
   </div>
@@ -108,55 +106,15 @@
                                v-if="isMacOS" />
         </a-form-item>
 
-        <a-form-item label="Transport" name="McpTransport" v-if="formData.Type==ChildAppTypes.MCP"
-                     :rules="[{ required: true}]">
-          <a-select style="width: 180px;" v-model:value="formData.McpTransport" :options="transportOptions" />
-        </a-form-item>
-
-        <a-form-item label="Command" name="McpCommand" v-if="isMcpStdio"
-                     :rules="[{ required: true, message: t('cannotBeEmpty')}]">
-          <a-input v-model:value="formData.McpCommand" spellcheck="false" placeholder="npx" />
-        </a-form-item>
-
-        <a-form-item label="Args" name="McpArgs" v-if="isMcpStdio">
-          <a-input v-model:value="formData.McpArgs" spellcheck="false"
-                   placeholder="-y @modelcontextprotocol/server-filesystem D:/workspace" />
-        </a-form-item>
-
-        <a-form-item label="Env" name="McpEnv" v-if="isMcpStdio">
-          <a-textarea v-model:value="formData.McpEnv" :rows="3" spellcheck="false" placeholder="KEY=value" />
-        </a-form-item>
-
-        <a-form-item label="URL" name="McpUrl" v-if="isMcpRemote"
-                     :rules="[{ required: true, message: t('cannotBeEmpty')}]">
-          <a-input v-model:value="formData.McpUrl" spellcheck="false" placeholder="http://127.0.0.1:3000/mcp" />
-        </a-form-item>
-
-        <a-form-item label="Headers" name="McpHeaders" v-if="isMcpRemote">
-          <a-textarea v-model:value="formData.McpHeaders" :rows="3" spellcheck="false"
-                      placeholder="Authorization=Bearer xxx" />
-        </a-form-item>
-
         <a-form-item :label="t('Desc')" name="Desc">
           <a-input v-model:value="formData.Desc" spellcheck="false" />
         </a-form-item>
       </a-form>
     </div>
   </a-modal>
-
-  <a-modal width="600px" :title="t('ExportMcpConfig')" v-model:open="exportVisible" centered
-           :maskClosable="false">
-    <a-textarea :rows="14" :value="mcpConfigJson" readonly />
-    <template #footer>
-      <a-button @click="exportVisible = false">{{ t('Cancel') }}</a-button>
-      <a-button style="margin-left: 8px" @click="copyMcpConfig">{{ t('Copy') }}</a-button>
-      <a-button type="primary" style="margin-left: 8px" @click="downloadMcpConfig">{{ t('Download') }}
-      </a-button>
-    </template>
-  </a-modal>
 </template>
 <script setup>
-import { computed, h, reactive, ref } from 'vue'
+import { h, reactive, ref } from 'vue'
 import { mt, t } from '@/renderer/utils/i18n'
 import { useMainStore } from '@/renderer/store'
 import { storeToRefs } from 'pinia'
@@ -176,113 +134,30 @@ const formRef = ref()
 const AllType = 'AllType'
 const typeSelected = ref(AllType)
 const visible = ref(false)
-const exportVisible = ref(false)
 const primaryName = ref('')
 const formData = reactive({
   Type: ChildAppTypes.Server,
   ctrlServerMode: 0,
   Name: '',
   WorkDir: '',
-  ProcessPath: '',
   ServerName: '',
   ControlProcessPath: '',
   ServerConfPath: '',
   ServerProcessPath: '',
   StartServerArgs: '',
   StopServerArgs: '',
-  McpTransport: 'stdio',
-  McpCommand: '',
-  McpArgs: '',
-  McpEnv: '',
-  McpUrl: '',
-  McpHeaders: '',
   Desc: ''
 })
 
 const typeOptions = [
   { value: ChildAppTypes.Server, label: t('Server') },
   { value: ChildAppTypes.PHP, label: 'PHP' },
-  { value: ChildAppTypes.Tool, label: t('Tool') },
-  { value: ChildAppTypes.MCP, label: t('MCPService') }
+  { value: ChildAppTypes.Tool, label: t('Tool') }
 ]
-const transportOptions = [
-  { value: 'stdio', label: 'stdio' },
-  { value: 'sse', label: 'SSE' },
-  { value: 'http', label: 'Streamable HTTP' }
-]
-const isMcpStdio = computed(() => formData.Type === ChildAppTypes.MCP && formData.McpTransport === 'stdio')
-const isMcpRemote = computed(() => formData.Type === ChildAppTypes.MCP && formData.McpTransport !== 'stdio')
 const ctrlServerModeOptions = [
   { value: 0, label: 'Server Process' },
   { value: 1, label: 'Control Process' }
 ]
-
-const parseArgs = (text) => {
-  if (!text?.trim()) return []
-  const args = []
-  const re = /"([^"]*)"|'([^']*)'|(\S+)/g
-  let match
-  while ((match = re.exec(text)) !== null) {
-    args.push(match[1] ?? match[2] ?? match[3])
-  }
-  return args
-}
-
-const parseKeyValueLines = (text) => {
-  const result = {}
-  for (const line of (text || '').split(/\r?\n/)) {
-    const trimmed = line.trim()
-    if (!trimmed || trimmed.startsWith('#')) continue
-    const idx = trimmed.indexOf('=')
-    if (idx > 0) {
-      result[trimmed.slice(0, idx).trim()] = trimmed.slice(idx + 1).trim()
-    }
-  }
-  return Object.keys(result).length ? result : undefined
-}
-
-const formatKeyValueLines = (obj) => {
-  return Object.entries(obj || {}).map(([key, value]) => `${key}=${value}`).join('\n')
-}
-
-const buildMcpConfig = (values) => {
-  const transport = values.McpTransport || 'stdio'
-  const mcp = { transport }
-  if (transport === 'stdio') {
-    mcp.command = values.McpCommand
-    const args = parseArgs(values.McpArgs)
-    if (args.length) mcp.args = args
-    const env = parseKeyValueLines(values.McpEnv)
-    if (env) mcp.env = env
-  } else {
-    mcp.url = values.McpUrl
-    const headers = parseKeyValueLines(values.McpHeaders)
-    if (headers) mcp.headers = headers
-  }
-  return mcp
-}
-
-const mcpConfigJson = computed(() => {
-  const servers = {}
-  for (const item of customChildAppList.value) {
-    if (item.Type !== ChildAppTypes.MCP) continue
-    const mcp = item.Mcp || {}
-    if (mcp.transport === 'stdio') {
-      servers[item.Name] = {
-        command: mcp.command,
-        ...(mcp.args ? { args: mcp.args } : {}),
-        ...(mcp.env ? { env: mcp.env } : {})
-      }
-    } else {
-      servers[item.Name] = {
-        type: mcp.transport,
-        url: mcp.url,
-        ...(mcp.headers ? { headers: mcp.headers } : {})
-      }
-    }
-  }
-  return JSON.stringify({ mcpServers: servers }, null, 2)
-})
 
 const setShowList = (type) => {
   for (const item of customChildAppList.value) {
@@ -303,13 +178,6 @@ const showAddDialog = (item = null) => {
   formRef?.value?.resetFields()
   if (item) {
     Object.assign(formData, item)
-    const mcp = item.Mcp || {}
-    formData.McpTransport = mcp.transport || 'stdio'
-    formData.McpCommand = mcp.command || ''
-    formData.McpArgs = (mcp.args || []).map(arg => /\s/.test(arg) ? `"${arg}"` : arg).join(' ')
-    formData.McpEnv = formatKeyValueLines(mcp.env)
-    formData.McpUrl = mcp.url || ''
-    formData.McpHeaders = formatKeyValueLines(mcp.headers)
     primaryName.value = item.Name
   } else {
     primaryName.value = ''
@@ -323,9 +191,6 @@ const save = async () => {
     if (values.Type === ChildAppTypes.Tool) {
       values.CanOpen = true
     }
-    if (values.Type === ChildAppTypes.MCP) {
-      values.Mcp = buildMcpConfig(values)
-    }
   } catch (errorInfo) {
     console.log('Validate Failed:', errorInfo)
     return
@@ -334,58 +199,16 @@ const save = async () => {
     await message.error('Names cannot be repeated')
     return
   }
-  const item = { ...values }
-  for (const key of ['show', 'IsCustom', 'McpTransport', 'McpCommand', 'McpArgs', 'McpEnv', 'McpUrl', 'McpHeaders']) {
-    delete item[key]
-  }
-  if (values.Type !== ChildAppTypes.MCP) {
-    delete item.Mcp
-  }
   if (primaryName.value) {
-    await CustomChildApp.modify(primaryName.value, item)
+    await CustomChildApp.modify(primaryName.value, values)
   } else {
-    await CustomChildApp.add(item)
+    await CustomChildApp.add(values)
   }
 
   await store.refreshCustomChildAppList()
   typeSelected.value = AllType
   setShowList(AllType)
   visible.value = false
-}
-
-const showExportDialog = () => {
-  exportVisible.value = true
-}
-
-const copyMcpConfig = async () => {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(mcpConfigJson.value)
-    } else {
-      const textarea = document.createElement('textarea')
-      textarea.value = mcpConfigJson.value
-      document.body.appendChild(textarea)
-      textarea.select()
-      document.execCommand('copy')
-      document.body.removeChild(textarea)
-    }
-    message.success(t('Copy'))
-  } catch {
-    message.error(t('Copy'))
-  }
-}
-
-const downloadMcpConfig = () => {
-  const blob = new Blob([mcpConfigJson.value], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = 'mcp.json'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
-  URL.revokeObjectURL(url)
-  exportVisible.value = false
 }
 
 const del = async (Name) => {
