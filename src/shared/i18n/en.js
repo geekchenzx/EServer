@@ -192,5 +192,9 @@ export default {
     Seconds: 'Seconds',
     Days: 'Days',
     Weeks: 'Weeks',
-    autoLaunchText: 'Auto launch on system startup'
+    autoLaunchText: 'Auto launch on system startup',
+    MCPService: 'MCP Service',
+    ExportMcpConfig: 'Export MCP Config',
+    Copy: 'Copy',
+    Download: 'Download'
 }

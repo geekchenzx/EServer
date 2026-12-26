@@ -192,5 +192,9 @@ export default {
     Seconds: '秒',
     Days: '天',
     Weeks: '周',
-    autoLaunchText: '开机自启'
+    autoLaunchText: '开机自启',
+    MCPService: 'MCP 服务',
+    ExportMcpConfig: '导出 MCP 配置',
+    Copy: '复制',
+    Download: '下载'
 }
