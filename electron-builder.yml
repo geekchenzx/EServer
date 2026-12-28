@@ -9,6 +9,11 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
   - '!extra/*'
   - '!screenshots/*'
+  # 构建输出目录不要打进安装包
+  - '!dist{,/**/*}'
+  - '!dist-*/**/*'
+  - '!.nsis-test/**/*'
+  - '!docs/**/*'
 mac:
   target:
     - target: dmg
