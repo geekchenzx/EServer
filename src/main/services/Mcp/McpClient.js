@@ -1,12 +1,13 @@
 import { spawn } from 'child_process'
 import http from 'http'
 import https from 'https'
+import { app } from 'electron'
 import Settings from '@/main/Settings'
 import McpService from '@/main/services/Mcp/McpService'
 import { isWindows } from '@/main/utils/utils'
 
 const CONNECT_TIMEOUT = 8000
-const CLIENT_INFO = { name: 'EServer', version: '4.8.6' }
+const clientInfo = () => ({ name: 'EServer', version: app?.getVersion?.() ?? '' })
 const PROTOCOL_VERSION = '2024-11-05'
 const connections = new Map()
 
@@ -101,7 +102,7 @@ export default class McpClient {
             params: {
                 protocolVersion: PROTOCOL_VERSION,
                 capabilities: {},
-                clientInfo: CLIENT_INFO
+                clientInfo: clientInfo()
             }
         }
     }

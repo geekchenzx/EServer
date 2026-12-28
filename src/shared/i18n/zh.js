@@ -200,5 +200,10 @@ export default {
     McpConnected: '已连接',
     McpDisconnected: '未连接',
     McpConnecting: '连接中',
-    McpFailed: '连接失败'
+    McpFailed: '连接失败',
+    McpServerTitle: 'MCP Server（对外提供服务）',
+    McpServerEnable: '开启本地 HTTP 服务',
+    McpServerPort: '监听端口',
+    McpServerClientConfig: '客户端接入配置',
+    McpServerStdioHint: '也可通过 --mcp=stdio 以 stdio 方式接入，将下方配置写入 AI 客户端的 mcp.json 即可调用 EServer 能力'
 }

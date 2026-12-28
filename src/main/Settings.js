@@ -64,7 +64,9 @@ export default class Settings {
             AutoStartAndRestartServer: true,
             AfterOpenAppStartServer: false,
             AutoLaunch: false,
-            EnableMcp: false
+            EnableMcp: false,
+            EnableMcpServer: false,
+            McpServerPort: 38080
         }
     }
 

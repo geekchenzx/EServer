@@ -200,5 +200,10 @@ export default {
     McpConnected: 'Connecté',
     McpDisconnected: 'Déconnecté',
     McpConnecting: 'Connexion...',
-    McpFailed: 'Échec'
+    McpFailed: 'Échec',
+    McpServerTitle: 'Serveur MCP (Exposer les capacités)',
+    McpServerEnable: 'Activer le serveur HTTP local',
+    McpServerPort: 'Port d’écoute',
+    McpServerClientConfig: 'Configuration client',
+    McpServerStdioHint: 'Vous pouvez aussi utiliser --mcp=stdio. Ajoutez la configuration ci-dessous au mcp.json de votre client IA'
 }

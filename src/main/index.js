@@ -11,10 +11,14 @@ import Service from '@/main/Service'
 import Settings from '@/main/Settings'
 import AppAutoLaunch from '@/main/utils/AutoLaunch'
 import McpClient from '@/main/services/Mcp/McpClient'
+import McpServer from '@/main/services/Mcp/McpServer'
 
 let mainWindow
 const serviceArg = process.argv.find((item) => ['--service=start', '--service=stop'].includes(item))
-const gotTheLock = app.isPackaged ? app.requestSingleInstanceLock() : true //仅生产环境生效
+const mcpStdioMode = process.argv.includes('--mcp=stdio')
+const mcpHttpMode = process.argv.includes('--mcp=http')
+const mcpHeadlessMode = mcpStdioMode || mcpHttpMode
+const gotTheLock = app.isPackaged && !mcpHeadlessMode ? app.requestSingleInstanceLock() : true //仅生产环境生效
 
 if (!gotTheLock && !serviceArg) {
     app.quit()
@@ -71,6 +75,19 @@ async function createMainWindow() {
 function onReady() {
     app.on('ready', async () => {
         I18n.init()
+        if (mcpStdioMode) {
+            McpServer.startStdio()
+            return
+        }
+        if (mcpHttpMode) {
+            try {
+                await McpServer.startHttp()
+            } catch (e) {
+                console.error('[McpServer] HTTP 服务启动失败:', e?.message ?? e)
+                app.exit(1)
+            }
+            return
+        }
         if (serviceArg) {
             const args = serviceArg.split('=')
             args[1] === 'start' ? await Service.start() : await Service.stop()
@@ -79,6 +96,13 @@ function onReady() {
         } else {
             await syncAutoLaunch()
             McpClient.autoStart()
+            if (Settings.get('EnableMcpServer')) {
+                try {
+                    await McpServer.startHttp()
+                } catch (e) {
+                    console.warn('[McpServer] HTTP 服务启动失败:', e?.message ?? e)
+                }
+            }
             createMainWindow()
             Store.initRenderer()
         }
@@ -127,12 +151,14 @@ function onBeforeQuit() {
     app.on('before-quit', () => {
         MainWindow.forceQuit = true
         McpClient.stopAll()
-        if (is.dev) mainWindow.webContents.closeDevTools()
+        McpServer.stopHttp()
+        McpServer.stopStdio()
+        if (is.dev && mainWindow?.webContents) mainWindow.webContents.closeDevTools()
     })
 }
 
 app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
+    if (!mcpHeadlessMode && process.platform !== 'darwin') {
         app.quit()
     }
 })

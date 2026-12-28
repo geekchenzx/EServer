@@ -4,6 +4,8 @@ import Installer from '@/main/services/childApp/Installer'
 import Downloader from 'electron-dl-downloader'
 import AppAutoLaunch from '@/main/utils/AutoLaunch'
 import McpClient from '@/main/services/Mcp/McpClient'
+import McpServer from '@/main/services/Mcp/McpServer'
+import Settings from '@/main/Settings'
 
 ipcMain.handle('call', async (event, funName, ...args) => {
     return await functions[funName](event, ...args)
@@ -95,5 +97,19 @@ const functions = {
     },
     mcpGetStatus: async () => McpClient.getStatus(),
     mcpSetEnabled: async (event, enabled) => await McpClient.setEnabled(enabled),
-    mcpSync: async () => await McpClient.sync()
+    mcpSync: async () => await McpClient.sync(),
+    mcpServerGetStatus: async () => McpServer.getHttpStatus(),
+    mcpServerSetEnabled: async (event, enabled, port) => {
+        const targetPort = Number(port)
+        if (enabled && (!Number.isInteger(targetPort) || targetPort < 1 || targetPort > 65535)) {
+            throw new Error('端口必须是 1-65535 的整数')
+        }
+        const status = await McpServer.setHttpEnabled(!!enabled, targetPort)
+        Settings.set('EnableMcpServer', !!enabled)
+        if (Number.isInteger(targetPort) && targetPort >= 1 && targetPort <= 65535) {
+            Settings.set('McpServerPort', targetPort)
+        }
+        return status
+    },
+    mcpServerGetClientConfig: async () => McpServer.getClientConfig()
 }

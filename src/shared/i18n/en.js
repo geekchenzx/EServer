@@ -200,5 +200,10 @@ export default {
     McpConnected: 'Connected',
     McpDisconnected: 'Disconnected',
     McpConnecting: 'Connecting',
-    McpFailed: 'Failed'
+    McpFailed: 'Failed',
+    McpServerTitle: 'MCP Server (Expose Capabilities)',
+    McpServerEnable: 'Enable local HTTP server',
+    McpServerPort: 'Listen port',
+    McpServerClientConfig: 'Client config',
+    McpServerStdioHint: 'You can also use --mcp=stdio. Add the configuration below to your AI client mcp.json to call EServer capabilities'
 }
