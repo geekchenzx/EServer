@@ -1,5 +1,7 @@
 import http from 'http'
 import crypto from 'crypto'
+import fs from 'fs'
+import path from 'path'
 import { app } from 'electron'
 import { sleep } from '@/shared/utils/utils'
 import Settings from '@/main/Settings'
@@ -304,7 +306,6 @@ export default class McpServer {
         // Windows 下 Electron GUI 进程的 process.stdin 会立即 EOF，这里直接轮询 fd 0。
         // 不能用 fstatSync(0).size 判断是否有数据：管道 EOF 后 size 仍为 0，
         // 会导致读取循环永远空转、客户端断开后进程残留。
-        const fs = require('fs')
         let queue = Promise.resolve()
         const timer = setInterval(() => {
             const buf = Buffer.alloc(64 * 1024)
@@ -383,9 +384,18 @@ export default class McpServer {
             }
         }
         const stdioArgs = app?.isPackaged ? ['--mcp=stdio'] : [app?.getAppPath?.() || '', '--mcp=stdio']
+        // Windows 打包版主程序 EServer.exe 清单要求管理员权限，普通权限客户端无法以子进程方式拉起；
+        // 打包钩子 build/afterPack.cjs 会额外生成 asInvoker 的 EServerMcp.exe 专供 stdio 使用
+        let stdioCommand = process.execPath
+        if (process.platform === 'win32' && app?.isPackaged) {
+            const mcpCommand = path.join(path.dirname(process.execPath), 'EServerMcp.exe')
+            if (fs.existsSync(mcpCommand)) {
+                stdioCommand = mcpCommand
+            }
+        }
         const stdio = {
             mcpServers: {
-                eserver: { command: process.execPath, args: stdioArgs }
+                eserver: { command: stdioCommand, args: stdioArgs }
             }
         }
         return {

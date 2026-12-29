@@ -1,5 +1,7 @@
 appId: net.XianYun.EServer
 productName: EServer
+# Windows 打包后额外生成 asInvoker 的 EServerMcp.exe，供普通权限客户端以 stdio 方式拉起
+afterPack: ./build/afterPack.cjs
 files:
   - '!**/.vscode/*'
   - '!src/*'
