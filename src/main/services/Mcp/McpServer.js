@@ -301,36 +301,30 @@ export default class McpServer {
             originalConsole[key] = console[key]
             console[key] = (...args) => console.error(...args)
         }
-        // Windows 下 Electron GUI 进程的 process.stdin 会立即 EOF，这里直接轮询 fd 0
+        // Windows 下 Electron GUI 进程的 process.stdin 会立即 EOF，这里直接轮询 fd 0。
+        // 不能用 fstatSync(0).size 判断是否有数据：管道 EOF 后 size 仍为 0，
+        // 会导致读取循环永远空转、客户端断开后进程残留。
         const fs = require('fs')
         let queue = Promise.resolve()
         const timer = setInterval(() => {
-            let available
-            try {
-                available = fs.fstatSync(0).size
-            } catch {
-                clearInterval(timer)
-                McpServer.stopStdio()
-                process.exit(0)
-                return
-            }
-            if (!available) return
-            const buf = Buffer.alloc(Math.min(available, 1024 * 1024))
+            const buf = Buffer.alloc(64 * 1024)
             let n
             try {
                 n = fs.readSync(0, buf, 0, buf.length)
             } catch (e) {
                 if (e.code === 'EAGAIN') return
+                // 管道写端关闭（客户端断开）时 Windows 下 readSync 抛出 EOF 错误
+                if (e.code === 'EOF') {
+                    exitStdio(0)
+                    return
+                }
                 clearInterval(timer)
                 console.error('[McpServer] stdio 读取失败:', e?.message ?? e)
-                McpServer.stopStdio()
-                process.exit(1)
+                exitStdio(1)
                 return
             }
             if (n === 0) {
-                clearInterval(timer)
-                McpServer.stopStdio()
-                process.exit(0)
+                exitStdio(0)
                 return
             }
             stdioBuffer += buf.slice(0, n).toString('utf8')
@@ -353,6 +347,19 @@ export default class McpServer {
             })
         }, 10)
         stdioTimer = timer
+
+        // 退出前等待已入队的消息处理并写完响应，避免丢掉最后一条回复
+        let exiting = false
+        function exitStdio(code) {
+            if (exiting) return
+            exiting = true
+            if (stdioTimer) clearInterval(stdioTimer)
+            stdioTimer = null
+            queue.finally(() => {
+                McpServer.stopStdio()
+                process.exit(code)
+            })
+        }
     }
 
     static stopStdio() {
