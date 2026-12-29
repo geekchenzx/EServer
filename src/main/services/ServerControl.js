@@ -73,8 +73,10 @@ export default class ServerControl {
         if (!item.ServerPort) {
             return
         }
+        //KillOnStartTimeout 为 false 时不限制等待时长，一直等到端口就绪或进程退出（如数据量大的 MySQL）
+        const waitForever = item.KillOnStartTimeout === false
         const timeoutSeconds = item.StartTimeoutSeconds ?? 60
-        const deadline = Date.now() + timeoutSeconds * 1000
+        const deadline = waitForever ? Infinity : Date.now() + timeoutSeconds * 1000
         let exitedEarly = false
         while (Date.now() < deadline) {
             const pid = await TcpProcess.getPidByPort(item.ServerPort)
@@ -87,10 +89,7 @@ export default class ServerControl {
             }
             await sleep(500)
         }
-        if (!exitedEarly && item.KillOnStartTimeout === false) {
-            //进程仍在运行，只是初始化较慢（例如数据量很大的 MySQL）。
-            //不再当作失败弹错，也不杀进程，交给后台继续初始化，避免用户重试导致反复重启。
-            debugLog(`${item.Name} 在 ${timeoutSeconds}s 内端口 ${item.ServerPort} 尚未就绪，继续在后台初始化`)
+        if (!exitedEarly && waitForever) {
             return
         }
         if (!exitedEarly) {
