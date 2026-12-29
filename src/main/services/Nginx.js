@@ -145,21 +145,48 @@ export default class Nginx {
     }
 
     static async websiteExists(serverName, port = null) {
+        if (!serverName) {
+            return false
+        }
+        const targetName = serverName.toLowerCase()
         const vhostsPath = GetDataPath.getNginxVhostsDir()
-        const files = await DirUtil.GetFiles(vhostsPath)
+        //只扫描 .conf 配置文件，忽略 .conf.bak 之类的备份文件
+        const files = await DirUtil.GetFiles(vhostsPath, /\.conf$/)
         const filterFn = async (path) => {
             const confText = await FileUtil.ReadAll(path)
-            const serverNames = this.getAllServerName(confText)
-            if (serverNames.includes(serverName)) {
-                if (port != null) {
-                    return this.getPortByConfPath(path) === port
-                }
-                return true
+            const serverNames = this.getAllServerName(confText).map((item) => item.toLowerCase())
+            if (!serverNames.includes(targetName)) {
+                return false
             }
-            return false
+            if (port != null) {
+                //按配置内容里的 listen 端口判断；手工改过 listen 的配置文件名里的端口可能与实际不一致
+                return this.getListenPorts(confText).includes(Number(port))
+            }
+            return true
         }
         const filterArr = await files.filterAsync(filterFn)
         return filterArr.length > 0
+    }
+
+    /**
+     * 获取配置文件里所有 listen 指令的端口
+     * 支持 listen 80; / listen 443 ssl; / listen 127.0.0.1:80; / listen [::]:80;
+     * @param text {string}
+     * @returns {number[]}
+     */
+    static getListenPorts(text) {
+        const ports = []
+        const regex = /^\s*listen\s+([^;]+);/gm
+        let match
+        while ((match = regex.exec(text)) !== null) {
+            const addr = match[1].trim().split(/\s+/)[0]
+            const portStr = addr.includes(':') ? addr.slice(addr.lastIndexOf(':') + 1) : addr
+            const port = Number(portStr)
+            if (Number.isInteger(port) && port > 0) {
+                ports.push(port)
+            }
+        }
+        return ports
     }
 
     static getWebsiteConfPath(confName) {
