@@ -21,10 +21,31 @@ exports.default = async function afterPack(context) {
     }
     fs.copyFileSync(sourcePath, targetPath)
 
-    // 借助 electron-builder 自带的 rcedit 修改清单中的 requestedExecutionLevel
+    // 复制出来的 exe 此时还没有 EServer 的版本信息/图标（那是 rcedit 在打包末尾才写入的），
+    // 这里先按 electron-builder 的规则补齐，保证文件属性显示为 EServer 而不是 Electron。
+    const appInfo = context.packager.appInfo
+    const rceditArgs = [
+        targetPath,
+        '--set-version-string', 'FileDescription', appInfo.productName,
+        '--set-version-string', 'ProductName', appInfo.productName,
+        '--set-version-string', 'LegalCopyright', appInfo.copyright,
+        '--set-file-version', appInfo.shortVersion || appInfo.buildVersion,
+        '--set-product-version', appInfo.shortVersionWindows || appInfo.getVersionInWeirdWindowsForm(),
+        '--set-version-string', 'InternalName', path.basename(targetPath, '.exe'),
+        '--set-version-string', 'OriginalFilename', '',
+    ]
+    if (appInfo.companyName) {
+        rceditArgs.push('--set-version-string', 'CompanyName', appInfo.companyName)
+    }
+    const iconPath = await context.packager.getIconPath()
+    if (iconPath) {
+        rceditArgs.push('--set-icon', iconPath)
+    }
+    rceditArgs.push('--set-requested-execution-level', 'asInvoker')
+
+    // 借助 electron-builder 自带的 rcedit 写入版本信息并修改清单执行级别
     const { executeAppBuilder } = require('builder-util')
-    const args = [targetPath, '--set-requested-execution-level', 'asInvoker']
-    await executeAppBuilder(['rcedit', '--args', JSON.stringify(args)], undefined, {}, 3)
+    await executeAppBuilder(['rcedit', '--args', JSON.stringify(rceditArgs)], undefined, {}, 3)
 
     // 校验：确认清单里已没有 requireAdministrator
     const data = fs.readFileSync(targetPath)
