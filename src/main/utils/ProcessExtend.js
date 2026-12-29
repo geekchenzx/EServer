@@ -2,6 +2,7 @@ import Command from '@/main/utils/Command'
 import { isMacOS, isWindows } from '@/main/utils/utils'
 import { PowerShell } from '@/main/helpers/constant'
 import OS from '@/main/utils/OS'
+import path from 'path'
 
 export default class ProcessExtend {
     /**
@@ -62,6 +63,31 @@ export default class ProcessExtend {
             }
             // eslint-disable-next-line no-empty
         } catch {}
+    }
+
+    /**
+     * 结束指定可执行文件的残留进程（含子进程）。
+     * Windows 下 MySQL 8.0 由监控进程拉起真正的工作进程，只杀工作进程会被监控进程重新拉起，
+     * 所以按可执行文件路径把整个进程树清理干净，避免重复启动时多个实例争抢数据目录。
+     * @param exePath {string}
+     * @returns {Promise<void>}
+     */
+    static async killByPath(exePath) {
+        if (!isWindows || !exePath) {
+            return
+        }
+        try {
+            const target = path.normalize(exePath).toLowerCase()
+            const hmc = require('hmc-win32')
+            const list = hmc.getDetailsProcessList()
+            for (const item of list) {
+                if (!item.path || item.pid === process.pid) continue
+                if (path.normalize(item.path).toLowerCase() !== target) continue
+                await ProcessExtend.kill(item.pid)
+            }
+        } catch {
+            // 查询或结束失败时忽略，交由后续启动流程处理
+        }
     }
 
     static pidIsRunning(pid) {

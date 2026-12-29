@@ -22,18 +22,29 @@ export default class ServerControl {
         if (!(await FileUtil.Exists(ctrlProcessPath))) {
             throw new Error(`${ctrlProcessPath} 文件不存在！`)
         }
+        //MySQL 8.0 在 Windows 下会由监控进程拉起真正的工作进程，只清理端口对应进程/工作进程不够：
+        //残留的监控进程会重新拉起实例，导致重复启动时多个实例争抢数据目录而启动失败
+        if (ServerControl.isMySQL(item)) {
+            await ProcessExtend.killByPath(ctrlProcessPath)
+        }
         item.isRunning = true
         item.errMsg = ''
         const command = `${ctrlProcessPath} ${itemMap.StartServerArgs}`
         const options = { cwd: workDir, shell: true } //使用shell，childProcess返回的pid是shell的pid
         const childProcess = child_process.spawn(command, [], options)
 
+        //只处理当前这次启动对应的进程事件：killByPath 结束旧进程后，旧进程的 close/stderr 事件可能延迟到达，
+        //若不加判断会把刚启动的新进程误标记为已停止
+        const isCurrentProcess = () => item.pid === childProcess.pid
+
         childProcess.stderr.on('data', (data) => {
+            if (!isCurrentProcess()) return
             debugLog('stderr data', data?.toString())
             item.errMsg = data?.toString()
         })
 
         childProcess.on('error', (err) => {
+            if (!isCurrentProcess()) return
             debugLog('spawn error', err?.toString())
             item.isRunning = false
             item.pid = undefined
@@ -41,6 +52,7 @@ export default class ServerControl {
         })
 
         childProcess.on('close', (code) => {
+            if (!isCurrentProcess()) return
             debugLog(`${path.basename(ctrlProcessPath)},exit code ${code}`)
             item.isRunning = false
         })
@@ -76,7 +88,10 @@ export default class ServerControl {
             await sleep(500)
         }
         if (!exitedEarly && item.KillOnStartTimeout === false) {
-            throw new Error(`${item.Name} 启动时间较长（${timeoutSeconds}s 内端口 ${item.ServerPort} 尚未就绪），仍在后台初始化，请稍后查看状态或日志！`)
+            //进程仍在运行，只是初始化较慢（例如数据量很大的 MySQL）。
+            //不再当作失败弹错，也不杀进程，交给后台继续初始化，避免用户重试导致反复重启。
+            debugLog(`${item.Name} 在 ${timeoutSeconds}s 内端口 ${item.ServerPort} 尚未就绪，继续在后台初始化`)
+            return
         }
         if (!exitedEarly) {
             await ProcessExtend.kill(item.pid, true)
@@ -135,8 +150,8 @@ export default class ServerControl {
      * @returns {Promise<void>}
      */
     static async stop(item) {
+        const itemMap = ServerControl.parseServerFields(item)
         if (item.StopServerArgs) {
-            const itemMap = ServerControl.parseServerFields(item)
             const ctrlProcessPath = ServerControl.getControlProcessPath(itemMap)
             const command = `${ctrlProcessPath} ${itemMap.StopServerArgs}`
             const workDir = item.IsCustom ? path.dirname(ctrlProcessPath) : ChildApp.getDir(item)
@@ -145,6 +160,13 @@ export default class ServerControl {
         } else {
             await ProcessExtend.kill(item.pid, true)
         }
+        if (ServerControl.isMySQL(item)) {
+            await ProcessExtend.killByPath(itemMap.ServerProcessPath)
+        }
+    }
+
+    static isMySQL(item) {
+        return !item.IsCustom && /^mysql-/i.test(item.DirName ?? '')
     }
 
     static getControlProcessPath(itemMap) {
